@@ -40,6 +40,7 @@ from dataclasses import dataclass
 
 from lerobot.configs import parser
 from lerobot.robots import RobotConfig
+from lerobot.robots.sim_robot import SimRobot
 from lerobot.robots.so_follower import SOFollowerConfig  # noqa: F401  (registers so101_follower)
 from lerobot.utils.robot_utils import precise_sleep
 
@@ -94,6 +95,9 @@ def teleoperate(cfg: TeleoperateConfig):
         while True:
             t0 = time.perf_counter()
             obs = robot.get_observation()
+            if isinstance(robot, SimRobot) and robot.episode_ended:
+                robot.start_episode()
+                obs = robot.get_observation()
             # Idle (compute() -> None) holds the pose latched on the active->idle edge.
             action = hold.resolve(device.compute(obs), obs)
             robot.send_action(action)

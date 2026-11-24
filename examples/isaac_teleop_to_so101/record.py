@@ -68,6 +68,7 @@ from lerobot.datasets import (
 )
 from lerobot.processor import make_default_processors
 from lerobot.robots import RobotConfig
+from lerobot.robots.sim_robot import SimRobot
 from lerobot.robots.so_follower import SOFollowerConfig  # noqa: F401  (registers so101_follower)
 from lerobot.utils.constants import ACTION, OBS_STR
 from lerobot.utils.feature_utils import build_dataset_frame, combine_feature_dicts
@@ -163,6 +164,9 @@ def _record_loop(
             action_frame = build_dataset_frame(dataset.features, action, prefix=ACTION)
             dataset.add_frame({**observation_frame, **action_frame, "task": single_task})
 
+        if isinstance(robot, SimRobot) and robot.episode_ended:
+            break
+
         dt_s = time.perf_counter() - loop_start
         precise_sleep(max(control_interval - dt_s, 0.0))
         timestamp = time.perf_counter() - start_t
@@ -253,9 +257,18 @@ def record(cfg: RecordConfig) -> LeRobotDataset:
                     control_time_s=cfg.dataset.episode_time_s,
                 )
 
+                # Sim environments reset atomically between episodes. Running the normal
+                # reset window would advance physics without recording and can terminate
+                # the episode before the next demonstration starts.
+                if isinstance(robot, SimRobot):
+                    if not events["stop_recording"] and (
+                        recorded_episodes < cfg.dataset.num_episodes - 1 or events["rerecord_episode"]
+                    ):
+                        robot.start_episode()
+
                 # Reset window: give the operator time to reposition the scene.
                 # Skipped for the last episode (or if stop_recording was set).
-                if not events["stop_recording"] and (
+                if not isinstance(robot, SimRobot) and not events["stop_recording"] and (
                     recorded_episodes < cfg.dataset.num_episodes - 1 or events["rerecord_episode"]
                 ):
                     logging.info("Reset the environment")

@@ -115,6 +115,51 @@ python -m examples.isaac_teleop_to_so101.record \
 Keyboard shortcuts (terminal-first, so they work over SSH): **Right/n** end episode early,
 **Left/r** re-record, **Esc/q** stop after the current episode.
 
+### Quest XR control of the MuJoCo SO-101 simulation
+
+Start the EnvHub simulator in one terminal:
+
+```bash
+lerobot-env-server \
+    --envhub=lerobot/so101-tabletop-mujoco \
+    --trust_remote_code=true \
+    --docker=true
+```
+
+From the repository root, start Quest teleoperation in another terminal:
+
+```bash
+python -m examples.isaac_teleop_to_so101.teleoperate \
+    --robot.type=sim \
+    --robot.env.type=envhub \
+    --robot.env.hub_path=lerobot/so101-tabletop-mujoco \
+    --robot.env.task=so101_tabletop \
+    --robot.env.server.endpoint=tcp/127.0.0.1:7448 \
+    --teleop.type=xr_controller
+```
+
+To record demonstrations, use the same robot and teleop options with `record`:
+
+```bash
+python -m examples.isaac_teleop_to_so101.record \
+    --robot.type=sim \
+    --robot.env.type=envhub \
+    --robot.env.hub_path=lerobot/so101-tabletop-mujoco \
+    --robot.env.task=so101_tabletop \
+    --robot.env.server.endpoint=tcp/127.0.0.1:7448 \
+    --teleop.type=xr_controller \
+    --dataset.repo_id=<hf_user>/so101_quest_sim \
+    --dataset.single_task="Put all the cubes in the green box." \
+    --dataset.num_episodes=20 \
+    --dataset.episode_time_s=120 \
+    --dataset.reset_time_s=0 \
+    --dataset.fps=30
+```
+
+Hold the Quest squeeze/grip to engage, move the controller to move the end effector, rotate it
+to guide the wrist, and pull the trigger to close the gripper. Releasing the squeeze freezes the
+simulated arm. The simulator resets automatically between episodes.
+
 Run either script with `--help` for all flags.
 
 ## Layout

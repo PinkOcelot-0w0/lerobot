@@ -101,9 +101,20 @@ class Device:
     cleanup: Callable[[], None]
 
 
+def _joint_key(obs: RobotObservation, name: str) -> str:
+    """Return the joint key used by a real follower or a sim robot."""
+    suffixed = f"{name}.pos"
+    return suffixed if suffixed in obs else name
+
+
+def _action_joint_key(robot, name: str) -> str:
+    """Return the action key used by a real follower or a sim robot."""
+    return f"{name}.pos" if f"{name}.pos" in robot.action_features else name
+
+
 def hold_action(obs: RobotObservation, motor_names: list[str]) -> dict[str, float]:
     """Re-send the measured joints — the explicit hold when a device is idle."""
-    return {f"{name}.pos": float(obs[f"{name}.pos"]) for name in motor_names}
+    return {_joint_key(obs, name): float(obs[_joint_key(obs, name)]) for name in motor_names}
 
 
 class HoldLatch:
@@ -141,12 +152,15 @@ def slew(
     current pose at ``alpha == 1`` for a continuous handoff) while XR passes a constant.
     """
     obs = robot.get_observation()
-    start = {name: float(obs[f"{name}.pos"]) for name in motor_names}
+    start = {name: float(obs[_joint_key(obs, name)]) for name in motor_names}
     n_steps = max(1, int(duration_s * FPS))
     for step in range(1, n_steps + 1):
         alpha = step / n_steps
         target = target_fn()
-        action = {f"{name}.pos": start[name] + alpha * (target[name] - start[name]) for name in motor_names}
+        action = {
+            _action_joint_key(robot, name): start[name] + alpha * (target[name] - start[name])
+            for name in motor_names
+        }
         robot.send_action(action)
         precise_sleep(1.0 / FPS)
 
@@ -309,6 +323,7 @@ def setup_xr(cfg: LoopConfig, robot, motor_names: list[str]) -> Device:
 
     teleop_config = cfg.teleop  # XRControllerConfig (selected via --teleop.type=xr_controller)
     teleop_device = XRController(teleop_config)
+    is_sim = cfg.robot.type == "sim"
 
     # The clutch (below) turns the raw grip pose into an absolute base-frame ee_pose; this
     # pipeline maps it to joint targets: rename -> bounds/rate-limit -> IK.
@@ -362,7 +377,7 @@ def setup_xr(cfg: LoopConfig, robot, motor_names: list[str]) -> Device:
         # Seed the clutch home from the arm's measured pose (FK of the current joints) so the
         # first engage is jump-free, whether or not a reset slew ran.
         obs0 = robot.get_observation()
-        q_measured_deg = np.array([float(obs0[f"{name}.pos"]) for name in motor_names], dtype=float)
+        q_measured_deg = np.array([float(obs0[_joint_key(obs0, name)]) for name in motor_names], dtype=float)
         home_base_T_ee = kinematics_solver.forward_kinematics(q_measured_deg)  # noqa: N806
         clutch = Clutch(home_base_T_ee)
 
@@ -385,7 +400,7 @@ def setup_xr(cfg: LoopConfig, robot, motor_names: list[str]) -> Device:
         # servo speed if the arm moved while disengaged (gravity sag, external contact).
         is_engage_frame = enabled and not prev_enabled
         if is_engage_frame:
-            q_measured = np.array([float(robot_obs[f"{name}.pos"]) for name in motor_names], dtype=float)
+            q_measured = np.array([float(robot_obs[_joint_key(robot_obs, name)]) for name in motor_names], dtype=float)
             measured_base_T_ee = kinematics_solver.forward_kinematics(q_measured)  # noqa: N806
             clutch.engage(grip_pos, grip_quat, measured_base_T_ee=measured_base_T_ee)
             # Re-anchor the pipeline state at the measured pose as well: EEBoundsAndSafety's
@@ -405,7 +420,16 @@ def setup_xr(cfg: LoopConfig, robot, motor_names: list[str]) -> Device:
             "ee_pose": np.concatenate([ee_pos, ee_quat]).astype(np.float32),
             "closedness": trigger,
         }
-        return xr_to_robot_joints_processor((ee_action, robot_obs))
+        # The shared IK processor consumes the real-follower `.pos` observation/action
+        # convention. SimRobot uses bare action/state names, so adapt only at this
+        # boundary and restore the simulator's names before send_action().
+        ik_obs = robot_obs
+        if is_sim:
+            ik_obs = {f"{name}.pos": float(robot_obs[_joint_key(robot_obs, name)]) for name in motor_names}
+        ik_action = xr_to_robot_joints_processor((ee_action, ik_obs))
+        if is_sim:
+            return {name: float(ik_action[f"{name}.pos"]) for name in motor_names}
+        return ik_action
 
     return Device(compute=compute, startup=startup, cleanup=teleop_device.disconnect)
 
@@ -573,7 +597,7 @@ def build_device(cfg: LoopConfig) -> tuple:
         cfg.teleop.cloudxr_env_file = CLOUDXR_ENV_FILE
 
     # SO-101/SO-100 only (both share the SO-101 URDF), reject other followers.
-    supported_robots = {"so101_follower", "so100_follower"}
+    supported_robots = {"so101_follower", "so100_follower", "sim"}
     if cfg.robot.type not in supported_robots:
         raise ValueError(
             f"This example only supports SO-101/SO-100 followers ({sorted(supported_robots)}), "
@@ -588,8 +612,12 @@ def build_device(cfg: LoopConfig) -> tuple:
     # disconnect the follower on any failure to avoid leaking the connection.
     device: Device | None = None
     try:
-        # Joint names in action order, read from {name}.pos action features (robot-agnostic).
-        motor_names = [key.removesuffix(".pos") for key in robot.action_features if key.endswith(".pos")]
+        # Real followers expose `{joint}.pos`; EnvHub sim robots expose bare joint names.
+        # Preserve the action feature order because it is also the SO-101 IK joint order.
+        if cfg.robot.type == "sim":
+            motor_names = list(robot.action_features)
+        else:
+            motor_names = [key.removesuffix(".pos") for key in robot.action_features if key.endswith(".pos")]
 
         if isinstance(cfg.teleop, SO101LeaderArmConfig):
             device = setup_leader(cfg, robot, motor_names)
