@@ -77,6 +77,7 @@ from pprint import pformat
 from lerobot.cameras.opencv import OpenCVCameraConfig  # noqa: F401
 from lerobot.cameras.realsense import RealSenseCameraConfig  # noqa: F401
 from lerobot.cameras.zmq import ZMQCameraConfig  # noqa: F401
+from lerobot.cameras.kinova_gen3_vision import KinovaGen3VisionCameraConfig  # noqa: F401
 from lerobot.configs import parser
 from lerobot.processor import (
     RobotAction,
@@ -94,6 +95,7 @@ from lerobot.robots import (  # noqa: F401
     earthrover_mini_plus,
     hope_jr,
     koch_follower,
+    kinova_gen3,
     make_robot_from_config,
     omx_follower,
     openarm_follower,
@@ -116,6 +118,8 @@ from lerobot.teleoperators import (  # noqa: F401
     homunculus,
     keyboard,
     koch_leader,
+    kinova_gen3_so101_leader,
+    kinova_gen3_teleop_no_op,
     make_teleoperator_from_config,
     omx_leader,
     openarm_leader,

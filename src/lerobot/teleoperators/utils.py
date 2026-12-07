@@ -111,6 +111,14 @@ def make_teleoperator_from_config(config: TeleoperatorConfig) -> "Teleoperator":
         from .bi_rebot_102_leader import BiRebot102Leader
 
         return BiRebot102Leader(config)
+    elif config.type == "kinova_gen3_teleop_no_op":
+        from .kinova_gen3_teleop_no_op import KinovaGen3TeleopNoOp
+
+        return KinovaGen3TeleopNoOp(config)
+    elif config.type == "kinova_gen3_so101_leader":
+        from .kinova_gen3_so101_leader import KinovaGen3So101Leader
+
+        return KinovaGen3So101Leader(config)
     else:
         try:
             return cast("Teleoperator", make_device_from_device_class(config))

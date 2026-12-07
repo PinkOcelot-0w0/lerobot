@@ -35,6 +35,7 @@ import draccus
 
 from lerobot.cameras.opencv import OpenCVCameraConfig  # noqa: F401
 from lerobot.cameras.realsense import RealSenseCameraConfig  # noqa: F401
+from lerobot.cameras.kinova_gen3_vision import KinovaGen3VisionCameraConfig  # noqa: F401
 from lerobot.robots import (  # noqa: F401
     Robot,
     RobotConfig,
@@ -44,6 +45,7 @@ from lerobot.robots import (  # noqa: F401
     bi_yam_follower,
     hope_jr,
     koch_follower,
+    kinova_gen3,
     lekiwi,
     make_robot_from_config,
     omx_follower,
@@ -61,6 +63,8 @@ from lerobot.teleoperators import (  # noqa: F401
     bi_so_leader,
     homunculus,
     koch_leader,
+    kinova_gen3_so101_leader,
+    kinova_gen3_teleop_no_op,
     make_teleoperator_from_config,
     omx_leader,
     openarm_leader,
