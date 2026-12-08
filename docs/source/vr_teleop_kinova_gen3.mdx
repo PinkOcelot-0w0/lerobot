@@ -1,0 +1,94 @@
+# Quest 3 VR Teleoperation for Kinova Gen3
+
+LeRobot includes a Quest WebXR teleoperator adapted from the Apache-2.0
+[`vr-teleop-kit`](https://github.com/Dream-Machines-Robotics/vr-teleop-kit).
+The WebXR relay and clutch-relative pose mapping are adapted from that project;
+the arm-specific MuJoCo IK in this integration is a seven-joint damped
+least-squares controller for Kinova Gen3 URDFs.
+
+This adds a teleoperator. A Gen3 simulation environment must still provide the
+robot model, cameras, reset behavior and a joint action interface. It must
+expose the seven action keys configured by `teleop.action_joint_names`; for
+the Gen3 hardware driver these are `joint_id_0.pos` through `joint_id_6.pos`
+and `gripper.pos`. A simulator using another schema can set those names in the
+teleoperator config.
+
+## Install
+
+Install LeRobot from this checkout with the optional dependencies:
+
+```bash
+uv sync --extra vr_teleop --extra dataset
+```
+
+The teleoperator needs the same Kinova Gen3 URDF that describes the simulated
+arm. The model is not bundled. Its seven revolute joints, end-effector body and
+joint limits are read from the URDF by MuJoCo.
+
+## Start the Quest relay
+
+In one terminal, run:
+
+```bash
+lerobot-vr-relay
+```
+
+For a USB connection, enable Quest Developer Mode, connect the headset over
+USB, allow USB debugging, then forward the WebXR origin:
+
+```bash
+adb reverse tcp:8443 tcp:8443
+```
+
+Open `http://localhost:8443/` in the Quest browser. For Wi-Fi, WebXR requires
+a secure HTTPS origin; provide a certificate and bind the relay to the LAN
+interface:
+
+```bash
+lerobot-vr-relay --host 0.0.0.0 \
+  --ssl-keyfile certs/key.pem \
+  --ssl-certfile certs/cert.pem
+```
+
+## Record from a compatible simulator
+
+Run `lerobot-record` with a `sim_robot` environment that declares the Gen3
+joint action schema. The exact `--robot.env.*` values depend on the simulator
+integration and task. Set the simulator's action rate as `--fps`, and point
+the teleoperator at the simulator's URDF and end-effector body:
+
+```bash
+lerobot-record \
+  --robot.type=sim \
+  --robot.env.type=<gen3_sim_environment> \
+  --teleop.type=kinova_gen3_vr \
+  --teleop.urdf_path=/path/to/kinova_gen3.urdf \
+  --teleop.ee_body_name=end_effector_link \
+  --teleop.joint_names='[joint_1,joint_2,joint_3,joint_4,joint_5,joint_6,joint_7]' \
+  --teleop.action_angle_unit=radians \
+  --dataset.repo_id=<user>/kinova_gen3_quest_demos \
+  --dataset.single_task="pick up the object and place it in the tray" \
+  --dataset.fps=30 \
+  --fps=30
+```
+
+The default camera-to-base rotation and end-effector body/site are model and
+mounting dependent. Tune `--teleop.r_calib`, `--teleop.ee_body_name`,
+`--teleop.ee_site_pos`, and `--teleop.ee_site_quat_wxyz` for the simulator.
+The Quest grip button engages the clutch, the trigger controls the gripper,
+and releasing the grip lets the operator reposition. Stale XR frames hold the
+last arm target and disengage the clutch. Position/orientation reach limits,
+joint limits and a per-joint speed cap constrain the IK output.
+
+The default output angles are radians for simulation. The built-in Kinova
+Gen3 hardware driver uses degrees, so set `--teleop.action_angle_unit=degrees`
+when sending actions directly to that driver. Verify the model's names,
+coordinate frames, joint units, gripper polarity and reset pose before
+recording demonstrations.
+
+## Current scope
+
+The bundled integration adapts the Quest WebXR relay, pose mapping and a
+Gen3-specific IK path. It does not add a Kinova Gen3 simulator or guarantee
+that arbitrary Gen3 URDFs use the default body/joint names. This relay build
+does not stream robot cameras into the headset.

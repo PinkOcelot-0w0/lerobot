@@ -224,6 +224,12 @@ intelrealsense = [
     "pyrealsense2-macosx>=2.54,<2.57.0 ; sys_platform == 'darwin'",
 ]
 phone = ["hebi-py>=2.8.0,<2.12.0", "teleop>=0.1.0,<0.2.0", "fastapi<1.0", "lerobot[scipy-dep]"]
+vr_teleop = [
+    "mujoco>=3.2.0,<4.0.0",
+    "websockets>=13.0,<16.0",
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.30.0,<1.0.0",
+]
 
 # Policies
 diffusion = ["lerobot[diffusers-dep]"]
@@ -403,6 +409,7 @@ all = [
 ]
 
 [project.scripts]
+lerobot-vr-relay="lerobot.teleoperators.vr_teleop_gen3.relay:main"
 lerobot-build-mp4-sidecar="lerobot.scripts.lerobot_build_mp4_sidecar:main"
 lerobot-calibrate="lerobot.scripts.lerobot_calibrate:main"
 lerobot-find-cameras="lerobot.scripts.lerobot_find_cameras:main"
@@ -439,7 +446,7 @@ explicit = true
 torchcodec = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' and (platform_machine == 'x86_64' or platform_machine == 'AMD64' or platform_machine == 'aarch64' or platform_machine == 'arm64')" }]
 
 [tool.setuptools.package-data]
-lerobot = ["sim/integrations/*.json", "annotations/steerable_pipeline/prompts/*.txt", "configs/recipes/*.yaml"]
+lerobot = ["sim/integrations/*.json", "annotations/steerable_pipeline/prompts/*.txt", "configs/recipes/*.yaml", "teleoperators/vr_teleop_gen3/web/*", "teleoperators/vr_teleop_gen3/UPSTREAM_LICENSE"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

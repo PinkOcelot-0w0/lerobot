@@ -205,6 +205,8 @@
     title: Phone
   - local: isaac_teleop
     title: Isaac Teleop
+  - local: vr_teleop_kinova_gen3
+    title: Quest 3 VR Teleop for Kinova Gen3
   title: "Teleoperators"
 - sections:
   - local: cameras

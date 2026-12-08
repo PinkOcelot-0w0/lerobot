@@ -45,6 +45,7 @@ available_extras: dict[str, list[str]] = {
         "lerobot-setup-motors",
     ],
     "core_scripts": ["lerobot-record", "lerobot-replay", "lerobot-teleoperate"],
+    "vr_teleop": ["lerobot-vr-relay"],
     "evaluation": ["lerobot-eval"],
 }
 

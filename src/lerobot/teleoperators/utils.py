@@ -119,6 +119,10 @@ def make_teleoperator_from_config(config: TeleoperatorConfig) -> "Teleoperator":
         from .kinova_gen3_so101_leader import KinovaGen3So101Leader
 
         return KinovaGen3So101Leader(config)
+    elif config.type == "kinova_gen3_vr":
+        from .vr_teleop_gen3 import KinovaGen3VRTeleoperator
+
+        return KinovaGen3VRTeleoperator(config)
     else:
         try:
             return cast("Teleoperator", make_device_from_device_class(config))
