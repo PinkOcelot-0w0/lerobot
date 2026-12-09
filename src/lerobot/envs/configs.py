@@ -17,6 +17,7 @@ from __future__ import annotations
 import abc
 from dataclasses import dataclass, field, fields
 from enum import StrEnum
+from pathlib import Path
 from typing import Any, Literal, NoReturn
 
 import draccus
@@ -462,6 +463,53 @@ class RoboCasaEnvConfig(EnvConfig):
                 "camera_name": self.camera_name,
                 "episode_length": self.episode_length,
                 "obj_registries": list(self.obj_registries),
+            },
+        }
+
+
+@EnvConfig.register_subclass("mjcf")
+@dataclass
+class MJCFEnvConfig(EnvConfig):
+    """Run a saved MuJoCo MJCF scene without its source environment framework."""
+
+    model_path: Path | None = None
+    joint_names: list[str] = field(default_factory=lambda: [f"joint_{i}" for i in range(1, 8)])
+    actuator_names: list[str] = field(default_factory=lambda: [*(f"joint_{i}" for i in range(1, 8)), "gripper_actuator"])
+    state_names: list[str] = field(default_factory=lambda: [f"joint_id_{i}.pos" for i in range(7)])
+    action_names: list[str] = field(default_factory=lambda: [*(f"joint_id_{i}.pos" for i in range(7)), "gripper.pos"])
+    action_scales: list[float] = field(default_factory=lambda: [1.0] * 7 + [255.0])
+    action_offsets: list[float] = field(default_factory=lambda: [0.0] * 8)
+    camera_names: list[str] = field(default_factory=lambda: ["wrist"])
+    image_width: int = 640
+    image_height: int = 480
+    episode_length: int = 1000
+    robot_type: str = "kinova_gen3"
+
+    def sim_settings(self) -> dict[str, Any]:
+        if self.model_path is None:
+            raise ValueError("--env.model_path must point to a saved MuJoCo MJCF scene")
+        return {
+            "type": "mjcf",
+            "task": self.task or "mjcf_scene",
+            "fps": self.fps,
+            "control_mode": "position",
+            "semantics": "mjcf-joint-position-v1",
+            "state_names": tuple(self.state_names),
+            "action_names": tuple(self.action_names),
+            "robot_type": self.robot_type,
+            "kwargs": {
+                "model_path": str(self.model_path.expanduser()),
+                "joint_names": list(self.joint_names),
+                "actuator_names": list(self.actuator_names),
+                "camera_names": list(self.camera_names),
+                "image_width": self.image_width,
+                "image_height": self.image_height,
+                "episode_length": self.episode_length,
+                "fps": self.fps,
+                "state_names": list(self.state_names),
+                "action_names": list(self.action_names),
+                "action_scales": list(self.action_scales),
+                "action_offsets": list(self.action_offsets),
             },
         }
 

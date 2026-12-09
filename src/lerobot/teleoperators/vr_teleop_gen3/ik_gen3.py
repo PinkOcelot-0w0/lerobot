@@ -1,4 +1,4 @@
-"""MuJoCo differential IK for a seven-axis Kinova Gen3 URDF."""
+"""MuJoCo differential IK for a seven-axis Kinova Gen3 MJCF."""
 
 from __future__ import annotations
 
@@ -11,16 +11,13 @@ import numpy as np
 class Gen3IK:
     """Damped least-squares pose controller with joint-limit and speed bounds."""
 
-    def __init__(self, urdf_path: str | Path, body_name: str, site_name: str,
-                 site_pos: list[float], site_quat_wxyz: list[float], joint_names: list[str],
-                 rest_qpos: list[float], damping: float, nullspace_gain: float,
+    def __init__(self, model_path: str | Path, site_name: str, joint_names: list[str],
+                 rest_qpos: list[float] | None, damping: float, nullspace_gain: float,
                  max_joint_speed_rad_s: float) -> None:
-        spec = mujoco.MjSpec.from_file(str(Path(urdf_path).expanduser()))
-        body = spec.body(body_name)
-        if body is None:
-            raise ValueError(f"MuJoCo URDF has no body named {body_name!r}")
-        body.add_site(name=site_name, pos=site_pos, quat=site_quat_wxyz)
-        self.model = spec.compile()
+        model_path = Path(model_path).expanduser().resolve()
+        if not model_path.is_file():
+            raise FileNotFoundError(f"Kinova Gen3 MuJoCo model not found: {model_path}")
+        self.model = mujoco.MjModel.from_xml_path(str(model_path))
         self.data = mujoco.MjData(self.model)
         self.site_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, site_name)
         if self.site_id < 0:
@@ -43,6 +40,12 @@ class Gen3IK:
             else:
                 lo, hi = -np.inf, np.inf
             self.limits.append((float(lo), float(hi)))
+        if rest_qpos is None:
+            key_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_KEY, "home")
+            initial_q = self.model.qpos0.copy()
+            if key_id >= 0:
+                initial_q = self.model.key_qpos[key_id].copy()
+            rest_qpos = [initial_q[address] for address in self.qpos_adr]
         self.q = np.asarray(rest_qpos, dtype=np.float64).copy()
         self.rest_q = self.q.copy()
         self.damping = float(damping)

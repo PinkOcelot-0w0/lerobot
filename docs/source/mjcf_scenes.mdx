@@ -1,0 +1,87 @@
+# Standalone MuJoCo MJCF Scenes
+
+LeRobot can run a saved MJCF model as a `sim_robot`, without importing the
+framework that originally generated the scene. The scene still needs to
+contain actuators compatible with the configured actions and any mesh/texture
+files referenced by its XML.
+
+In the existing LeRobot Conda environment, install the simulator dependency
+and refresh the editable LeRobot console scripts:
+
+```bash
+python -m pip install 'mujoco>=3.2,<4'
+python -m pip install -e . --no-deps
+```
+
+The MJCF integration exposes configured joint positions as
+`observation.state`, renders the configured camera(s), resets from the `home`
+keyframe when one exists, and ends episodes at `--robot.env.episode_length`.
+It does not provide RoboCasa task rewards, randomized resets, object placement,
+or success detection. Those behaviors require the original framework or a
+custom standalone environment.
+
+## Run the local Kinova Gen3 scene
+
+The repository's `assets/kinova_gen3/scene.xml` is the Gen3 arm with a
+Robotiq 2F-85 gripper on a plain floor. It has a `wrist` camera, seven arm
+position actuators, a coupled gripper actuator, and a `home` keyframe. The
+Quest trigger maps from 0 (open) to 1 (closed) onto the gripper's 0–255 input.
+
+```bash
+lerobot-vr-relay
+```
+
+In another terminal, connect the Quest browser to the relay, then run:
+
+```bash
+lerobot-record \
+  --robot.type=sim \
+  --robot.env.type=mjcf \
+  --robot.env.task=kinova_gen3_scene \
+  --robot.env.model_path=assets/kinova_gen3/scene.xml \
+  --robot.env.camera_names='[wrist]' \
+  --robot.env.episode_length=1000 \
+  --teleop.type=kinova_gen3_vr \
+  --dataset.num_episodes=1 \
+  --dataset.episode_time_s=15 \
+  --dataset.reset_time_s=0 \
+  --dataset.push_to_hub=false \
+  --dataset.repo_id=${HF_USER}/kinova_gen3_demos \
+  --dataset.single_task="Move the Kinova arm to the target pose" \
+  --dataset.fps=30 \
+  --fps=30
+```
+
+Set `MUJOCO_GL=egl` before launching on a headless Linux machine. Recreate the
+combined model after changing either source description with
+`python scripts/compose_gen3_robotiq_mjcf.py`.
+
+## RoboCasa scenes
+
+RoboCasa's recent LeRobot-format datasets store a compressed `model.xml.gz`
+per episode under `extras/episode_<index>/`. Decompressing one gives a static
+MuJoCo scene that can run without importing RoboCasa, but that scene contains
+the embodiment used by RoboCasa (normally PandaOmron), not the Kinova Gen3.
+The model XML may also reference RoboCasa mesh and texture assets; retain those
+files at the referenced paths.
+
+Extract and inspect one episode model:
+
+```bash
+python scripts/extract_robocasa_mjcf.py /path/to/robocasa_dataset 0
+python scripts/inspect_mjcf.py /path/to/robocasa_dataset/extras/episode_000000/model.xml
+```
+
+Point `--robot.env.model_path` to the extracted XML and set
+`--robot.env.joint_names`, `--robot.env.actuator_names`, `--robot.env.state_names`,
+`--robot.env.action_names`, and `--robot.env.camera_names` to the names printed
+by the inspector. The exported model contains PandaOmron by default, so the
+Gen3 teleoperator cannot drive it with the default joint names. For Gen3 control,
+the saved scene must have the Panda robot replaced by the Gen3 MJCF and include
+a gripper actuator if grasping is needed.
+
+Replacing PandaOmron with the Gen3 requires composing the kitchen MJCF with
+the Gen3 MJCF and adding a suitable gripper/controller. The task generator,
+randomized reset logic and success checks are not in the exported model, so a
+standalone scene is useful for VR demonstrations but is not equivalent to a
+full RoboCasa task environment.

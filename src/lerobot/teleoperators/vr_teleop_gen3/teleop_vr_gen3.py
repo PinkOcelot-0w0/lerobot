@@ -57,7 +57,8 @@ class KinovaGen3VRTeleoperator(Teleoperator):
     @property
     def action_features(self) -> dict:
         features: dict[str, type] = dict.fromkeys(self.config.action_joint_names, float)
-        features["gripper.pos"] = float
+        if self.config.gripper_action_name:
+            features[self.config.gripper_action_name] = float
         return features
 
     @property
@@ -76,14 +77,13 @@ class KinovaGen3VRTeleoperator(Teleoperator):
         del calibrate
         if self._connected:
             raise RuntimeError(f"{self} is already connected")
-        if self.config.urdf_path is None or not Path(self.config.urdf_path).expanduser().is_file():
-            raise FileNotFoundError("Set --teleop.urdf_path to the Kinova Gen3 URDF used by the simulation")
+        if not self.config.model_path.expanduser().is_file():
+            raise FileNotFoundError(f"Kinova Gen3 MuJoCo XML not found: {self.config.model_path}")
         from .ik_gen3 import Gen3IK
         from .core.pose_mapping import ClutchPoseMapper
 
         self._solver = Gen3IK(
-            self.config.urdf_path, self.config.ee_body_name, self.config.ee_site_name,
-            self.config.ee_site_pos, self.config.ee_site_quat_wxyz, self.config.joint_names,
+            self.config.model_path, self.config.ee_site_name, self.config.joint_names,
             self.config.rest_qpos, self.config.damping, self.config.nullspace_gain,
             self.config.max_joint_speed_rad_s,
         )
@@ -139,7 +139,8 @@ class KinovaGen3VRTeleoperator(Teleoperator):
             name: float(value * angle_scale)
             for name, value in zip(self.config.action_joint_names, self._solver.q, strict=True)
         }
-        action["gripper.pos"] = self._last_gripper
+        if self.config.gripper_action_name:
+            action[self.config.gripper_action_name] = self._last_gripper
         if frame is None or time.monotonic() - frame_time > self.config.frame_timeout_s:
             if self._mapper is not None:
                 self._mapper.disengage()
@@ -179,7 +180,8 @@ class KinovaGen3VRTeleoperator(Teleoperator):
             self._last_gripper = float(
                 self.config.gripper_open + trigger * (self.config.gripper_closed - self.config.gripper_open)
             )
-            action["gripper.pos"] = self._last_gripper
+            if self.config.gripper_action_name:
+                action[self.config.gripper_action_name] = self._last_gripper
         elif not clutch:
             self._mapper.disengage()
         return action

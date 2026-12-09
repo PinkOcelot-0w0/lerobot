@@ -8,25 +8,23 @@ import numpy as np
 from lerobot.teleoperators.config import TeleoperatorConfig
 
 
+def _default_model_path() -> Path:
+    return Path(__file__).resolve().parents[4] / "assets" / "kinova_gen3" / "scene.xml"
+
+
 @TeleoperatorConfig.register_subclass("kinova_gen3_vr")
 @dataclass
 class KinovaGen3VRTeleopConfig(TeleoperatorConfig):
-    """Quest-to-Gen3 differential IK settings.
-
-    The URDF and MuJoCo body names are robot-model specific and must be supplied
-    for the Gen3 model used by the simulator (or by the real robot workflow).
-    """
+    """Quest-to-Gen3 differential IK settings for the local MJCF model."""
 
     ws_url: str = "ws://127.0.0.1:8443/ws"
-    urdf_path: Path | None = None
-    ee_body_name: str = "end_effector_link"
-    ee_site_name: str = "vr_ee"
-    ee_site_pos: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
-    ee_site_quat_wxyz: list[float] = field(default_factory=lambda: [1.0, 0.0, 0.0, 0.0])
+    model_path: Path = field(default_factory=_default_model_path)
+    ee_site_name: str = "pinch_site"
     joint_names: list[str] = field(default_factory=lambda: [f"joint_{i}" for i in range(1, 8)])
     action_joint_names: list[str] = field(default_factory=lambda: [f"joint_id_{i}.pos" for i in range(7)])
     action_angle_unit: str = "radians"
-    rest_qpos: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    gripper_action_name: str | None = "gripper.pos"
+    rest_qpos: list[float] | None = None
     gripper_open: float = 0.0
     gripper_closed: float = 1.0
     r_calib: list[list[float]] = field(default_factory=lambda: [[0.0, 0.0, -1.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
@@ -50,7 +48,7 @@ class KinovaGen3VRTeleopConfig(TeleoperatorConfig):
             raise ValueError("hand must be 'left' or 'right'")
         if len(self.joint_names) != 7 or len(self.action_joint_names) != 7:
             raise ValueError("Kinova Gen3 teleoperation requires seven ordered arm joints")
-        if len(self.rest_qpos) != 7:
+        if self.rest_qpos is not None and len(self.rest_qpos) != 7:
             raise ValueError("rest_qpos must contain seven values in radians")
         if self.action_angle_unit not in {"radians", "degrees"}:
             raise ValueError("action_angle_unit must be 'radians' or 'degrees'")

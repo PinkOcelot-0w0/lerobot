@@ -133,6 +133,8 @@
     title: Adding a Benchmark
   - local: envhub_leisaac
     title: LeIsaac (deprecated)
+  - local: mjcf_scenes
+    title: Standalone MuJoCo MJCF Scenes
   title: "Simulation"
 - sections:
   - local: libero
